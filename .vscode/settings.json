@@ -1,0 +1,7 @@
+{
+    "python.defaultInterpreterPath": "E:\\检测仪\\.venv\\Scripts\\python.exe",
+    "python.terminal.activateEnvironment": true,
+    "code-runner.executorMap": {
+        "python": "E:\\检测仪\\.venv\\Scripts\\python.exe -u"
+    }
+}

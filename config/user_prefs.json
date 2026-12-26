@@ -1,0 +1,83 @@
+{
+  "mm_per_pixel": 0.00554,
+  "calibration_verified": true,
+  "scale_source": "calibration.json",
+  "scale_width": 5472,
+  "scale_height": 3648,
+  "scale_camera_serial": "00G94152701",
+  "check_tolerance": false,
+  "realtime_measure": true,
+  "tolerances": {
+    "outer_diameter": {
+      "nominal": 11.687,
+      "tol_plus": 0.05,
+      "tol_minus": -0.05
+    },
+    "inner_diameter": {
+      "nominal": 6.73,
+      "tol_plus": 0.05,
+      "tol_minus": -0.05
+    },
+    "width": {
+      "nominal": 20.0,
+      "tol_plus": 0.05,
+      "tol_minus": -0.05
+    },
+    "height": {
+      "nominal": 20.0,
+      "tol_plus": 0.05,
+      "tol_minus": -0.05
+    },
+    "wall_thickness": {
+      "nominal": 2.479,
+      "tol_plus": 0.05,
+      "tol_minus": -0.05
+    },
+    "concentricity": {
+      "nominal": 0.048,
+      "tol_plus": 0.1,
+      "tol_minus": 0.0
+    },
+    "hole_distance": {
+      "nominal": 15.0,
+      "tol_plus": 0.05,
+      "tol_minus": -0.05
+    }
+  },
+  "feature_roles": {
+    "outer_diameter": "required",
+    "inner_diameter": "required",
+    "width": "required",
+    "height": "required",
+    "hole_distance": "required",
+    "outer_arc_diameter": "auxiliary",
+    "inner_arc_diameter": "auxiliary",
+    "gap_width": "auxiliary",
+    "wall_thickness": "auxiliary",
+    "concentricity": "auxiliary",
+    "parallelism": "auxiliary",
+    "perpendicularity": "auxiliary",
+    "corner_angle": "auxiliary",
+    "perimeter": "auxiliary",
+    "area": "auxiliary"
+  },
+  "min_area_px": 1498,
+  "dark_on_light": true,
+  "use_undistort": false,
+  "exposure_us": 60000.0,
+  "use_manual_thresh": false,
+  "manual_thresh_val": 120,
+  "use_center_crop": false,
+  "center_crop_pct": 72,
+  "outer_offset_um": 0.0,
+  "inner_offset_um": 0.0,
+  "ui_theme": "dark",
+  "ui_font_size": 12,
+  "active_mag_role": "low",
+  "dual_camera_serials": {
+    "low": "00G94152701",
+    "high": "00G94152649"
+  },
+  "dual_camera_exposures_us": {},
+  "dual_camera_scales": {}
+}

@@ -1,0 +1,33 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.egg-info/
+
+# Build & Packaging Artifacts
+build/
+dist/
+*.spec
+
+# Runtime Logs & Camera SDK Logs
+logs/
+MvSDKLog/
+*.log
+
+# Large Binary Weights & Local Backups
+weights/*.pt
+_archive_backups/
+
+# Runtime SQLite Databases, History Archives & Large Reference Images
+data/history_images/
+data/reports/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/bg_reference*.png
+
+# OS / Editor
+.DS_Store
+Thumbs.db

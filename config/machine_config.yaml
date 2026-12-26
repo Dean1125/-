@@ -1,0 +1,21 @@
+camera:
+  backend: "hik_mvs"       # "hik_mvs" | "mock"
+  # 留空则自动通过环境变量 MVS_SDK_DIR / MVCAM_COMMON_RUNENV 及标准安装目录探测
+  mvs_sdk_dir: ""
+  device_index: 0
+  exposure_us: 15000.0
+  gain_db: 0.0
+
+calibration:
+  # 远心镜头像素当量 (mm/px)，可通过标准圆/标定板自动标定更新
+  mm_per_pixel: 0.025
+
+default_task:
+  name: "标准精密垫片_M20"
+  min_area_px: 1500
+  # 默认测量公差 (mm)
+  tolerances:
+    outer_diameter: { nominal: 20.00, tol_plus: 0.05, tol_minus: -0.05 }
+    inner_diameter: { nominal: 8.00, tol_plus: 0.05, tol_minus: -0.05 }
+    width:          { nominal: 20.00, tol_plus: 0.05, tol_minus: -0.05 }
+    height:         { nominal: 20.00, tol_plus: 0.05, tol_minus: -0.05 }
