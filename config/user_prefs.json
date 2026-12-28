@@ -1,12 +1,12 @@
 {
-  "mm_per_pixel": 0.00554,
+  "mm_per_pixel": 0.0221,
   "calibration_verified": true,
   "scale_source": "calibration.json",
   "scale_width": 5472,
   "scale_height": 3648,
-  "scale_camera_serial": "00G94152701",
+  "scale_camera_serial": "00G94152649",
   "check_tolerance": false,
-  "realtime_measure": true,
+  "realtime_measure": false,
   "tolerances": {
     "outer_diameter": {
       "nominal": 11.687,
@@ -64,7 +64,7 @@
   "min_area_px": 1498,
   "dark_on_light": true,
   "use_undistort": false,
-  "exposure_us": 60000.0,
+  "exposure_us": 9930.0,
   "use_manual_thresh": false,
   "manual_thresh_val": 120,
   "use_center_crop": false,
@@ -72,12 +72,36 @@
   "outer_offset_um": 0.0,
   "inner_offset_um": 0.0,
   "ui_theme": "dark",
-  "ui_font_size": 12,
+  "ui_font_size": 17,
   "active_mag_role": "low",
   "dual_camera_serials": {
-    "low": "00G94152701",
-    "high": "00G94152649"
+    "low": "00G94152649",
+    "high": "00G94152701"
   },
-  "dual_camera_exposures_us": {},
-  "dual_camera_scales": {}
+  "dual_camera_exposures_us": {
+    "low": 60000.0,
+    "high": 60000.0
+  },
+  "dual_camera_scales": {
+    "low": {
+      "mm_per_pixel": 0.0221,
+      "calibration_verified": true,
+      "scale_source": "calibration.json",
+      "scale_width": 5472,
+      "scale_height": 3648,
+      "scale_camera_serial": "00G94152649",
+      "outer_offset_um": 0.0,
+      "inner_offset_um": 0.0
+    },
+    "high": {
+      "mm_per_pixel": 0.00554,
+      "calibration_verified": true,
+      "scale_source": "calibration.json",
+      "scale_width": 5472,
+      "scale_height": 3648,
+      "scale_camera_serial": "00G94152701",
+      "outer_offset_um": 0.0,
+      "inner_offset_um": 0.0
+    }
+  }
 }

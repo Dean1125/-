@@ -2,6 +2,7 @@
 
 import csv
 import json
+import math
 import sys
 import threading
 import time
@@ -2583,6 +2584,7 @@ class FlashMeasureWindow(QMainWindow):
                 }
             if isinstance(data.get("dual_camera_scales"), dict):
                 self._dual_camera_scales = dict(data["dual_camera_scales"])
+            self._reconcile_dual_camera_roles_by_scale(sync_active_ui=True)
             self._sync_mag_buttons()
         except Exception as exc:
             logger.warning("读取 user_prefs.json 失败: %s", exc)
@@ -3135,6 +3137,115 @@ class FlashMeasureWindow(QMainWindow):
             self.btn_mag_low.blockSignals(False)
             self.btn_mag_high.blockSignals(False)
 
+    def _read_calibrated_scale_for_serial(self, serial: str) -> Optional[float]:
+        """读取指定相机序列号的已验证物理当量 (mm/px)，优先取 calibration_<SN>.json。"""
+        sn = str(serial or "").strip()
+        if not sn:
+            return None
+        cpath = self._data_root_dir() / "data" / f"calibration_{sn}.json"
+        if cpath.exists():
+            try:
+                raw = json.loads(cpath.read_text(encoding="utf-8"))
+                if isinstance(raw, dict) and raw.get("is_valid", True):
+                    mpp = float(raw.get("mm_per_pixel") or 0.0)
+                    if mpp <= 0.0:
+                        H = raw.get("H")
+                        if isinstance(H, list) and len(H) >= 2 and len(H[0]) >= 2 and len(H[1]) >= 2:
+                            sx = math.hypot(float(H[0][0]), float(H[1][0]))
+                            sy = math.hypot(float(H[0][1]), float(H[1][1]))
+                            mpp = 0.5 * (sx + sy)
+                    if mpp > 0.0:
+                        return mpp
+            except Exception as exc:
+                logger.debug("读取相机 %s 标定文件当量失败: %s", sn, exc)
+        for sc in self._dual_camera_scales.values():
+            if isinstance(sc, dict) and str(sc.get("scale_camera_serial") or "").strip() == sn:
+                if bool(sc.get("calibration_verified", False)):
+                    mpp = float(sc.get("mm_per_pixel") or 0.0)
+                    if mpp > 0.0:
+                        return mpp
+        return None
+
+    def _reconcile_dual_camera_roles_by_scale(self, sync_active_ui: bool = False) -> bool:
+        """物理防呆校验：低倍大视野 mm/px 必然大于高倍小视野 mm/px，若检测到反置则自动纠正。"""
+        low_sn = str(self._dual_camera_serials.get("low") or "").strip()
+        high_sn = str(self._dual_camera_serials.get("high") or "").strip()
+        if not low_sn or not high_sn or low_sn == high_sn:
+            return False
+        low_mpp = self._read_calibrated_scale_for_serial(low_sn)
+        high_mpp = self._read_calibrated_scale_for_serial(high_sn)
+        if low_mpp is None or high_mpp is None:
+            return False
+        if low_mpp * 1.3 >= high_mpp:
+            return False
+
+        # 检测到绑定反置：互换序列号、各自曝光与各自当量配置
+        new_low_sn, new_high_sn = high_sn, low_sn
+        self._dual_camera_serials["low"] = new_low_sn
+        self._dual_camera_serials["high"] = new_high_sn
+
+        old_exp_low = self._dual_camera_exposures_us.get("low")
+        old_exp_high = self._dual_camera_exposures_us.get("high")
+        if old_exp_low is not None or old_exp_high is not None:
+            new_exp: Dict[str, float] = {}
+            if old_exp_high is not None:
+                new_exp["low"] = float(old_exp_high)
+            if old_exp_low is not None:
+                new_exp["high"] = float(old_exp_low)
+            self._dual_camera_exposures_us = new_exp
+
+        old_sc_low = self._dual_camera_scales.get("low")
+        old_sc_high = self._dual_camera_scales.get("high")
+        new_scales: Dict[str, Dict[str, Any]] = {}
+        for sc in (old_sc_low, old_sc_high):
+            if isinstance(sc, dict):
+                sc_sn = str(sc.get("scale_camera_serial") or "").strip()
+                if sc_sn == new_low_sn:
+                    new_scales["low"] = sc
+                elif sc_sn == new_high_sn:
+                    new_scales["high"] = sc
+        if not new_scales:
+            if isinstance(old_sc_high, dict):
+                new_scales["low"] = old_sc_high
+            if isinstance(old_sc_low, dict):
+                new_scales["high"] = old_sc_low
+        self._dual_camera_scales = new_scales
+
+        logger.warning(
+            "检测到高低倍角色与标定当量相反，已按物理当量自动纠正：低倍=%s (%.5f mm/px) / 高倍=%s (%.5f mm/px)",
+            new_low_sn,
+            high_mpp,
+            new_high_sn,
+            low_mpp,
+        )
+
+        # 若当前已有在线取流相机，确保激活按钮与当前物理相机一致；若尚未打开相机，保持默认目标通道
+        cur_open_sn = (
+            str(self._hik_cam.get_device_identity().get("serial") or "").strip()
+            if (self._hik_cam is not None and self._hik_cam.is_opened())
+            else ""
+        )
+        if cur_open_sn == new_low_sn:
+            self._active_mag_role = "low"
+        elif cur_open_sn == new_high_sn:
+            self._active_mag_role = "high"
+
+        if sync_active_ui:
+            sc = self._dual_camera_scales.get(self._active_mag_role)
+            if isinstance(sc, dict) and "mm_per_pixel" in sc:
+                self.spin_scale.blockSignals(True)
+                self.spin_scale.setValue(float(sc["mm_per_pixel"]))
+                self.spin_scale.blockSignals(False)
+                self._calibration_verified = bool(sc.get("calibration_verified", False))
+                self._scale_source = str(sc.get("scale_source", "uncalibrated"))
+                self._scale_resolution = (int(sc.get("scale_width", 0)), int(sc.get("scale_height", 0)))
+                self._scale_camera_serial = str(sc.get("scale_camera_serial", ""))
+            self._sync_mag_buttons()
+            if self._discovered_devices:
+                self._populate_device_combo(self._discovered_devices, select_serial=cur_open_sn or self._active_serial_for_files())
+            self._update_camera_badge()
+        return True
+
     def _assign_dual_camera_roles(self, devs: List[Any]) -> None:
         self._discovered_devices = list(devs)
         raw_serials = [str(getattr(d, "serial", "") or "").strip() for d in devs]
@@ -3152,6 +3263,7 @@ class FlashMeasureWindow(QMainWindow):
                     low_sn, high_sn = serials[0], serials[1]
                 self._dual_camera_serials["low"] = low_sn
                 self._dual_camera_serials["high"] = high_sn
+            self._reconcile_dual_camera_roles_by_scale(sync_active_ui=False)
         elif len(serials) == 1:
             if not self._dual_camera_serials.get("low") and self._dual_camera_serials.get("high") != serials[0]:
                 self._dual_camera_serials["low"] = serials[0]
@@ -3240,10 +3352,14 @@ class FlashMeasureWindow(QMainWindow):
         return None
 
     def _set_mag_switch_controls_enabled(self, enabled: bool) -> None:
+        locked = bool(getattr(self, "_operator_locked", False))
         for attr in ("btn_mag_low", "btn_mag_high", "btn_mag_swap", "btn_connect", "btn_enum"):
             w = getattr(self, attr, None)
             if w is not None:
-                w.setEnabled(enabled)
+                if attr == "btn_mag_swap" and locked:
+                    w.setEnabled(False)
+                else:
+                    w.setEnabled(enabled)
 
     def _switch_mag_role(self, role: str) -> None:
         if role not in ("low", "high") or self._closing:
@@ -3389,6 +3505,33 @@ class FlashMeasureWindow(QMainWindow):
     def _swap_dual_mag_roles(self) -> None:
         low_sn = str(self._dual_camera_serials.get("low") or "")
         high_sn = str(self._dual_camera_serials.get("high") or "")
+        low_mpp = self._read_calibrated_scale_for_serial(low_sn)
+        high_mpp = self._read_calibrated_scale_for_serial(high_sn)
+        if low_mpp is not None and high_mpp is not None and low_mpp > high_mpp * 1.3:
+            reply = QMessageBox.warning(
+                self,
+                "高低倍绑定已校验正确",
+                f"当前高低倍绑定已与标定当量一致：\n"
+                f"• 低倍 (大视野): SN={low_sn} ({low_mpp:.5f} mm/px)\n"
+                f"• 高倍 (精细): SN={high_sn} ({high_mpp:.5f} mm/px)\n\n"
+                f"强行互换会导致视野与按钮相反（重启时系统也会按标定当量自动纠正）。\n"
+                f"仅在物理拆装互换了高低倍相机后才需重新标定，确定仍要互换吗？",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                return
+        else:
+            reply = QMessageBox.question(
+                self,
+                "确认互换高低倍角色",
+                f"确定要互换低倍 / 高倍对应的相机序列号吗？\n"
+                f"当前：低倍={low_sn or '--'} / 高倍={high_sn or '--'}",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                return
         self._dual_camera_serials["low"], self._dual_camera_serials["high"] = high_sn, low_sn
         self._dual_camera_exposures_us = {
             "low": self._dual_camera_exposures_us.get("high", float(self.spin_exposure.value()) * 1000.0),
@@ -4408,6 +4551,7 @@ class FlashMeasureWindow(QMainWindow):
                 self.chk_realtime.setChecked(False)
             self._clear_cad_overlay()
             self._save_active_channel_state()
+            self._reconcile_dual_camera_roles_by_scale(sync_active_ui=True)
             self._save_user_prefs()
             self._push_snapshot()
             self._update_calib_status_label()
@@ -4509,6 +4653,8 @@ class FlashMeasureWindow(QMainWindow):
             )
             CameraCalibrator.save_calibration(calib, str(self._calib_file_path()))
             self._apply_loaded_calibration(calib)
+            self._save_active_channel_state()
+            self._reconcile_dual_camera_roles_by_scale(sync_active_ui=True)
             self._save_user_prefs()
             self._cancel_multi_angle_calib()
             QMessageBox.information(
